@@ -81,7 +81,6 @@ test.describe("1.2 Publish rule in admin", () => {
     "a published product can't be saved with an empty FSSAI licence",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage, productPage }) => {
-      void freshDb;
       await adminPage.openProduct(/Haldi \(Turmeric\)/);
       await adminPage.fillProductField("fssaiLicence", "");
       await adminPage.saveProduct();
@@ -98,7 +97,6 @@ test.describe("1.2 Publish rule in admin", () => {
     "every required label field blocks publishing when empty",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage }) => {
-      void freshDb;
       const required: Array<[string, string]> = [
         ["ingredientsEn", "Ingredients (English)"],
         ["ingredientsHi", "Ingredients (Hindi)"],
@@ -122,7 +120,6 @@ test.describe("1.2 Publish rule in admin", () => {
     "a draft with missing label fields can be saved, and admin lists what is missing",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage }) => {
-      void freshDb;
       await adminPage.openProduct(/Chana Masala/);
       await adminPage.productForm.locator('select[name="status"]').selectOption("DRAFT");
       await adminPage.fillProductField("ingredientsEn", "");

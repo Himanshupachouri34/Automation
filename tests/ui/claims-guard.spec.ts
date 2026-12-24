@@ -24,7 +24,6 @@ test.describe("1.3 Claims guard", () => {
       `admin refuses "${value}" in ${field}`,
       { tag: "@db-reset" },
       async ({ freshDb, adminPage }) => {
-        void freshDb;
         await adminPage.openProduct(/Haldi \(Turmeric\)/);
         await adminPage.fillProductField(field, value);
         await adminPage.saveProduct();

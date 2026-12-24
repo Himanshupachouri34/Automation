@@ -52,6 +52,25 @@ PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3001/ npm test   # terminal 2
 
 The tests themselves still run on your machine, so the database reset works as usual.
 
+### Testing an app branch that isn't merged yet
+
+Many features are still on their own branches in masalaBrandProject. To test one without touching your main checkout, give it its own folder, database and port, and share the one Postgres container:
+
+```bash
+# in your masalaBrandProject folder
+git worktree add ../app-1.2 origin/p0-1.2-label-details
+docker compose exec -T postgres psql -U masala -d masala -c "CREATE DATABASE masala_1_2;"
+cd ../app-1.2
+sed 's#/masala?#/masala_1_2?#' .env.example > .env
+npm ci && npx prisma migrate deploy && npx prisma db seed
+npm run build && npm run start -- --port 3002
+
+# in this folder
+BASE_URL=http://localhost:3002 APP_DIR=../app-1.2 COMPOSE_PROJECT_NAME=masalabrandproject npm test
+```
+
+`COMPOSE_PROJECT_NAME` points the reset at the Postgres container your main checkout started (docker compose names it after that folder).
+
 ## Settings (`.env`)
 
 | Setting | Default | What it does |
@@ -62,6 +81,8 @@ The tests themselves still run on your machine, so the database reset works as u
 | `MAILPIT_URL` | `http://localhost:8025` | Mailpit's web API |
 | `APP_WAIT_SECONDS` | `60` | How long to wait for the shop's health check |
 | `WORKERS` | Playwright's default | Number of parallel workers |
+| `ADMIN_PASSWORD` | `SAMPLE-admin-password` | The local dummy admin password from the app's `.env`. Never a real one |
+| `COMPOSE_PROJECT_NAME` | (folder name) | Only when `APP_DIR` is a second checkout, see above |
 
 ## How the database is reset
 

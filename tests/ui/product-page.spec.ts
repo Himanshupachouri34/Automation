@@ -140,7 +140,6 @@ test.describe("1.1 Product page: data comes from admin", () => {
     "a price changed in admin shows on the product page (no hard-coded price)",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage, productPage }) => {
-      void freshDb;
       await adminPage.openProduct(/Haldi \(Turmeric\)/);
       // 100 g pack: sample price 77.00, MRP stays 79.00, so a saving of ₹2.00 shows.
       await adminPage.savePack("SAMPLE-HALDI-100", { price: "77.00", mrp: "79.00" });
@@ -158,7 +157,6 @@ test.describe("1.1 Product page: data comes from admin", () => {
     "a sold-out pack can't be picked, and Add to cart says Sold out when all are sold out",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage, productPage }) => {
-      void freshDb;
       await adminPage.openProduct(/Haldi \(Turmeric\)/);
       await adminPage.savePack("SAMPLE-HALDI-100", { stock: "0" });
 
@@ -181,7 +179,6 @@ test.describe("1.1 Product page: data comes from admin", () => {
     "admin refuses a price above the MRP",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage }) => {
-      void freshDb;
       await adminPage.openProduct(/Haldi \(Turmeric\)/);
       await adminPage.savePack("SAMPLE-HALDI-100", { price: "99.00", mrp: "79.00" });
       await expect(adminPage.error).toContainText("Price can't be more than the MRP");
@@ -192,7 +189,6 @@ test.describe("1.1 Product page: data comes from admin", () => {
     "a product set to Draft in admin disappears from the shop",
     { tag: "@db-reset" },
     async ({ freshDb, adminPage, page }) => {
-      void freshDb;
       await adminPage.openProduct(/Jeera \(Cumin\)/);
       await adminPage.productForm.locator('select[name="status"]').selectOption("DRAFT");
       await adminPage.saveProduct();

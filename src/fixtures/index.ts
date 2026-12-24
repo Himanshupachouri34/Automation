@@ -4,7 +4,7 @@ import { env } from "../config/env";
 import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
-import { isMailpitUp, startMailpit, stopMailpit } from "../support/mailpit-service";
+import { startMailpit, stopMailpit } from "../support/mailpit-service";
 import { AdminBatchesPage, AdminPage, BatchPage, ContactPage, HomePage, LabReportsPage, ProductPage, SiteChrome } from "../pages";
 
 type Fixtures = {
@@ -101,8 +101,11 @@ export const test = base.extend<Fixtures>({
         start: () => startMailpit(env.appDir, env.mailpitUrl),
       });
     } finally {
-      // Whatever happened in the test, leave email working for the next one.
-      if (!(await isMailpitUp(env.mailpitUrl))) await startMailpit(env.appDir, env.mailpitUrl);
+      // Whatever happened in the test (even a crash right after stop), leave
+      // email working for the next one. Always start: it does nothing to a
+      // running container, and it waits until the inbox answers, which also
+      // covers a container that is still starting.
+      await startMailpit(env.appDir, env.mailpitUrl);
     }
   }, { timeout: 120_000 }],
 });

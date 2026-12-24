@@ -24,3 +24,13 @@ test("email is back after the outage tests", { tag: "@db-reset" }, async ({ mail
   // Runs after the two tests above in the same file (one worker, in order).
   expect(Array.isArray(await mailpit.search("SAMPLE"))).toBe(true);
 });
+
+test("Mailpit comes back even if the test fails right after stopping it", { tag: "@db-reset" }, async ({ mailOutage }) => {
+  test.fail(true, "This test fails on purpose, to check the fixture still starts Mailpit.");
+  mailOutage.stop();
+  throw new Error("SAMPLE-crash mid-outage");
+});
+
+test("email is back after the failed outage test", { tag: "@db-reset" }, async ({ mailpit }) => {
+  expect(Array.isArray(await mailpit.search("SAMPLE"))).toBe(true);
+});

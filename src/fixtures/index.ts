@@ -5,7 +5,7 @@ import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
 import { isMailpitUp, startMailpit, stopMailpit } from "../support/mailpit-service";
-import { AdminBatchesPage, AdminPage, BatchPage, HomePage, LabReportsPage, ProductPage } from "../pages";
+import { AdminBatchesPage, AdminPage, BatchPage, ContactPage, HomePage, LabReportsPage, ProductPage, SiteChrome } from "../pages";
 
 type Fixtures = {
   /** Page objects. Add one line per new page. */
@@ -14,6 +14,9 @@ type Fixtures = {
   /** Admin screens, already signed in with the local dummy password. */
   adminPage: AdminPage;
   batchPage: BatchPage;
+  contactPage: ContactPage;
+  /** Header, language switch, footer and WhatsApp button of the current page. */
+  site: SiteChrome;
   labReportsPage: LabReportsPage;
   /** Admin batch screens (signs in first on builds that have admin sign-in). */
   adminBatches: AdminBatchesPage;
@@ -64,6 +67,8 @@ export const test = base.extend<Fixtures>({
     await use(admin);
   },
   batchPage: async ({ page }, use) => use(new BatchPage(page)),
+  contactPage: async ({ page }, use) => use(new ContactPage(page)),
+  site: async ({ page }, use) => use(new SiteChrome(page)),
   labReportsPage: async ({ page }, use) => use(new LabReportsPage(page)),
   adminBatches: async ({ page }, use) => {
     await new AdminPage(page).signIn(env.adminPassword);

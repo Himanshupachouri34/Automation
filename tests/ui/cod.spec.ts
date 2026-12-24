@@ -6,7 +6,7 @@ import { CartPage, CheckoutPage, type CartLine } from "../../src/pages";
 import { formatInr } from "../../src/support/inr";
 import { codOn, deleteSetting, setSetting } from "../../src/support/settings";
 import { countRows, readOrder, readPricePaise, readSettingPaise } from "../../src/support/shop";
-import { waitsOn } from "../../src/support/waits";
+import { HOOKS_TAG, waitsOn } from "../../src/support/waits";
 
 // B3: cash on delivery (plan 2.7). COD is offered only when it is switched
 // on, the pincode isn't blocked, the courier collects cash there, and items
@@ -46,10 +46,22 @@ test.describe("B3 Cash on delivery", () => {
     await expect(page.getByText(/Cash on delivery/)).toHaveCount(0);
   });
 
-  test("B3-02 the pay step refuses COD while it is off", async () => {
-    // As B2-11: POST /api/test/pay settles an existing order, so it can't
-    // ask the checkout pay step for COD when the page doesn't offer it.
-    waitsOn.e2eHooks("a way to call the checkout pay step with method cod");
+  test("B3-02 the pay step refuses COD while it is off", { tag: HOOKS_TAG }, async ({ checkoutApi }) => {
+    waitsOn.e2eHooks("POST /api/test/checkout (developer-3)");
+    // The seed has COD off; ask the server for COD anyway.
+    const shownTotalPaise =
+      readPricePaise(SKU.haldi100) + readSettingPaise(SETTING.shippingFee) + readSettingPaise(SETTING.codFee);
+    const ordersBefore = countRows("Order");
+    const res = await checkoutApi.place({
+      lines: ONE_HALDI,
+      method: "cod",
+      details: CheckoutPage.validDetails(),
+      shownTotalPaise,
+      locale: "en",
+    });
+    expect(res.ok()).toBeTruthy();
+    expect((await res.json()).status).toBe("cod_unavailable");
+    expect(countRows("Order")).toBe(ordersBefore);
   });
 
   test("B3-03 with COD on, the fee shows on its own line before the button", { tag: "@db-reset" }, async ({ freshDb, cartPage, checkoutPage }) => {

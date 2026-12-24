@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { HealthApi, PaymentsApi } from "../api";
+import { CheckoutApi, HealthApi, PaymentsApi } from "../api";
 import { env } from "../config/env";
 import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
@@ -21,6 +21,8 @@ type Fixtures = {
   /** API clients. */
   healthApi: HealthApi;
   paymentsApi: PaymentsApi;
+  /** Test-only checkout route; needs the app run with E2E_TEST_HOOKS=1. */
+  checkoutApi: CheckoutApi;
   /** Local mail catcher. */
   mailpit: Mailpit;
   /**
@@ -51,6 +53,7 @@ export const test = base.extend<Fixtures>({
   },
   healthApi: async ({ request }, use) => use(new HealthApi(request)),
   paymentsApi: async ({ request }, use) => use(new PaymentsApi(request)),
+  checkoutApi: async ({ request }, use) => use(new CheckoutApi(request)),
   mailpit: async ({ request }, use) => use(new Mailpit(request, env.mailpitUrl)),
 
   freshDb: async ({}, use, testInfo) => {

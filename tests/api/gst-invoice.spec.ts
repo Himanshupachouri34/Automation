@@ -8,7 +8,7 @@ import { pdfText } from "../../src/support/pdf";
 import { sample } from "../../src/support/sample";
 import { codOn, setSetting } from "../../src/support/settings";
 import { countRows, quote, readInvoice, readPricePaise, readSettingPaise, readSettingRaw } from "../../src/support/shop";
-import { waitsOn } from "../../src/support/waits";
+import { HOOKS_TAG, waitsOn } from "../../src/support/waits";
 
 // B5: GST invoice (plan 2.5). Prices include 5% GST; tax per line is
 // round(amount × 5 ÷ 105) to the paisa, CGST the lower half and SGST the
@@ -63,7 +63,7 @@ test.describe("B5 GST invoice from a paid order", () => {
   // this runs twice, with the app started each time: once with APP_NOW just
   // before 1 April (e.g. 2027-03-31T18:00:00+05:30) and once just after
   // (2027-04-01T09:00:00+05:30). Give the tests the same APP_NOW.
-  test("B5-08 numbering starts again at 0001 on 1 April", { tag: "@db-reset" }, async ({ freshDb, adminOrders, paymentsApi }) => {
+  test("B5-08 numbering starts again at 0001 on 1 April", { tag: ["@db-reset", HOOKS_TAG] }, async ({ freshDb, adminOrders, paymentsApi }) => {
     waitsOn.e2eHooks("APP_NOW clock");
     const appNow = process.env.APP_NOW;
     test.skip(!appNow, "set APP_NOW to the same value the app was started with");

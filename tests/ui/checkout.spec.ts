@@ -1,8 +1,8 @@
 import { expect, test } from "../../src/fixtures";
 import { PINCODE, SETTING, SKU } from "../../src/data/checkout";
 import { CheckoutPage } from "../../src/pages";
-import { readOrder, readPricePaise, readSettingPaise } from "../../src/support/shop";
-import { waitsOn } from "../../src/support/waits";
+import { countRows, readOrder, readPricePaise, readSettingPaise } from "../../src/support/shop";
+import { HOOKS_TAG, waitsOn } from "../../src/support/waits";
 
 // B2: guest checkout, email, pincode check, flat shipping fee and delivery
 // range (plan 2.4, 2.1). Test cases doc section B2.
@@ -130,12 +130,21 @@ test.describe("B2 Guest checkout", () => {
     });
   }
 
-  test("B2-11 the pay step checks the pincode again on the server", async () => {
-    // The checkout pay step is a server action. The planned test route,
-    // POST /api/test/pay (orderId, outcome), settles a payment for an order
-    // that already exists, so it can't send the pay step a pincode the page
-    // didn't check. Written once a hook reaches the pay step itself.
-    waitsOn.e2eHooks("a way to call the checkout pay step with an unchecked pincode");
+  test("B2-11 the pay step checks the pincode again on the server", { tag: HOOKS_TAG }, async ({ checkoutApi }) => {
+    waitsOn.e2eHooks("POST /api/test/checkout (developer-3)");
+    const lines = ONE_HALDI;
+    const shownTotalPaise = readPricePaise(SKU.haldi100) + readSettingPaise(SETTING.shippingFee);
+    const ordersBefore = countRows("Order");
+    const res = await checkoutApi.place({
+      lines,
+      method: "online",
+      details: CheckoutPage.validDetails({ pincode: PINCODE.unserviceable.code }),
+      shownTotalPaise,
+      locale: "en",
+    });
+    expect(res.ok()).toBeTruthy();
+    expect((await res.json()).status).toBe("unserviceable");
+    expect(countRows("Order")).toBe(ordersBefore);
   });
 
   test("B2-12 below the threshold, checkout shows the flat shipping fee on its own line", async ({ checkoutPage }) => {

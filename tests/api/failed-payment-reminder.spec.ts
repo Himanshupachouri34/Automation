@@ -1,6 +1,9 @@
 import { expect, test } from "../../src/fixtures";
-import { CheckoutPage } from "../../src/pages";
+import type { PaymentsApi } from "../../src/api";
+import { type AdminOrdersPage, CheckoutPage } from "../../src/pages";
+import type { Mailpit } from "../../src/support/mailpit";
 import { sample } from "../../src/support/sample";
+import { waitsOnTask } from "../../src/support/pending";
 import { waitsOn } from "../../src/support/waits";
 
 // B4: the failed-payment reminder (plan 2.8). One email per order, sent at
@@ -107,8 +110,15 @@ test.describe("B4 Failed-payment reminder", () => {
     await expect(payPage.payButton).toBeVisible();
   });
 
-  test("B4-19 a reminder that couldn't be sent goes out on the next failure", async () => {
-    test.fixme(true, "Needs a way to stop and start Mailpit mid-run (docker compose stop mailpit); not in the A1 framework yet.");
+  // Uses qa's mailOutage fixture from Automation PR #4. Playwright refuses to
+  // load a file that asks for an unknown fixture, so until #4 merges the
+  // steps live in reminderAfterOutage() below and the test is fixme. When #4
+  // merges: add `mailOutage` to this test's fixtures, pass it in, and delete
+  // the waitsOnTask call.
+  test("B4-19 a reminder that couldn't be sent goes out on the next failure", { tag: "@db-reset" }, async ({ freshDb, adminOrders, paymentsApi, mailpit }) => {
+    waitsOnTask("A1 mailOutage", "qa's mailOutage fixture (Automation PR #4)");
+    void freshDb;
+    await reminderAfterOutage({ adminOrders, paymentsApi, mailpit, mailOutage: MAIL_OUTAGE_PENDING });
   });
 
   test("B4-20 a successful payment sends no reminder", async ({ adminOrders, paymentsApi, mailpit }) => {
@@ -119,3 +129,40 @@ test.describe("B4 Failed-payment reminder", () => {
     expect(await mailpit.search(reminderQuery(email))).toHaveLength(0);
   });
 });
+
+/** The shape of qa's mailOutage fixture (Automation PR #4). */
+type MailOutage = { stop(): void; start(): Promise<void> };
+const MAIL_OUTAGE_PENDING: MailOutage = {
+  stop: () => {
+    throw new Error("mailOutage fixture not merged yet (Automation PR #4)");
+  },
+  start: async () => {},
+};
+
+async function reminderAfterOutage({
+  adminOrders,
+  paymentsApi,
+  mailpit,
+  mailOutage,
+}: {
+  adminOrders: AdminOrdersPage;
+  paymentsApi: PaymentsApi;
+  mailpit: Mailpit;
+  mailOutage: MailOutage;
+}): Promise<void> {
+  const email = sample.email("qa2-outage");
+  const { id } = await adminOrders.createTestOrder({ email });
+
+  // First failure while Mailpit is down: the send fails, the reminder's
+  // claim is given back, and the failure is still recorded.
+  mailOutage.stop();
+  expect((await paymentsApi.payOnce(id, "failure")).orderStatus).toBe("failed");
+  await mailOutage.start();
+  expect(await mailpit.search(reminderQuery(email))).toHaveLength(0);
+
+  // Next failure: the one reminder goes out now, and only once.
+  await paymentsApi.payOnce(id, "failure");
+  await mailpit.waitFor(reminderQuery(email));
+  await new Promise((r) => setTimeout(r, 2_000));
+  expect(await mailpit.search(reminderQuery(email))).toHaveLength(1);
+}

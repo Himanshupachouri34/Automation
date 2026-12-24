@@ -5,6 +5,9 @@ import { waitsOnTask } from "./pending";
  * fixme names the same work. Delete a call when its app PR merges.
  * App branches as read on 24 Dec 2026.
  */
+/** Tag for tests that need the app's test-only hooks, run by the second Playwright config against the dev server with E2E_TEST_HOOKS=1 (Tech Lead, 24 Dec). */
+export const HOOKS_TAG = "@hooks";
+
 export const waitsOn = {
   /** Cart, checkout and combo stock read the real catalogue. */
   wiring: () =>

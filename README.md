@@ -66,7 +66,7 @@ The tests themselves still run on your machine, so the database reset works as u
 ## How the database is reset
 
 - **Once per run**, before any test (`global-setup.ts`).
-- **Per test**, only when a test asks for the `freshDb` fixture and is tagged `@db-reset`. These tests run in the `db-reset` project, after all the other tests, one at a time (a lock in `src/support/lock.ts` makes sure of that).
+- **Per test**, only when a test asks for the `freshDb` fixture and is tagged `@db-reset`. These tests run in the `db-reset` project after all the other tests have finished, whether those passed or failed (it is the teardown of the `ready` project), and one at a time (a lock in `src/support/lock.ts` makes sure of that). `freshDb.reset()` resets again mid-test, and `freshDb.sql("...")` runs a SQL statement for setup or checks.
 - **What a reset does:** it empties every app table (the migrations table stays, so the schema doesn't change) with psql inside the app's Postgres container, then runs the app's own `npx prisma db seed`. Sample data lives only in the app's `prisma/seed.ts`; this repo never adds its own copy.
 - **Safety:** it refuses to run if the app's `DATABASE_URL` doesn't point at this machine.
 - **By hand:** `npm run db:reset`.
@@ -75,7 +75,8 @@ The tests themselves still run on your machine, so the database reset works as u
 import { expect, test } from "../../src/fixtures";
 
 test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, page }) => {
-  void freshDb; // the database was just reset and reseeded
+  // The database was just reset and reseeded.
+  expect(freshDb.sql(`SELECT value FROM "SiteSetting" WHERE key = 'brandName'`)).toBe("SAMPLE-Masala Co.");
   // ...
 });
 ```
@@ -84,7 +85,7 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 
 ```
 .
-├── playwright.config.ts   Projects: mobile-ui (360 px phone), api, db-reset
+├── playwright.config.ts   Projects: ready, mobile-ui (360 px phone), api, db-reset
 ├── global-setup.ts        Local-URL check, health wait, database reset
 ├── src/
 │   ├── config/env.ts      Reads settings from the shell and .env
@@ -95,8 +96,10 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 │       ├── db.ts          Database reset and seed
 │       ├── lock.ts        Keeps @db-reset tests from overlapping
 │       ├── mailpit.ts     Reads emails from Mailpit (search, wait for, read)
+│       ├── pending.ts     waitsOnTask(): skips tests for app tasks not built yet
 │       └── sample.ts      SAMPLE- test data: emails, phones, names
 └── tests/
+    ├── setup/             The "ready" project: first check of each run
     ├── ui/                Browser tests on a phone screen
     └── api/               API tests
 ```
@@ -108,6 +111,7 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 - Find elements the way a customer sees them: `getByRole`, `getByLabel`, `getByText`. Use `data-testid` only where the app provides one.
 - Test data you type into the shop comes from `sample` in `src/support/sample.ts`, so it starts with `SAMPLE-`. The app only sends email to `SAMPLE-...@sample.invalid` addresses.
 - Payments: use the app's mock gateway (`PAYMENT_PROVIDER="mock"`, the default) or Razorpay **test mode** with Razorpay's documented test data. Never real cards, UPI IDs or bank logins.
+- A test written ahead of an app task that isn't built yet starts with `waitsOnTask("1.4")`. It shows as skipped with the task named; delete the call once the task is merged.
 - One spec file per feature, named after the plan item, for example `tests/ui/product-page.spec.ts`.
 
 ## Branches and pull requests

@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 import { HealthApi } from "../api";
 import { env } from "../config/env";
-import { resetAndSeed } from "../support/db";
+import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
 import { HomePage } from "../pages";
@@ -17,7 +17,14 @@ type Fixtures = {
    * Gives the test a freshly reset and seeded database. Only for tests
    * tagged @db-reset (they run one at a time, after the others).
    */
-  freshDb: void;
+  freshDb: FreshDb;
+};
+
+export type FreshDb = {
+  /** Resets and reseeds again, mid-test. */
+  reset(): void;
+  /** Runs SQL in the local database (setup and checks only). */
+  sql(statement: string): string;
 };
 
 export const test = base.extend<Fixtures>({
@@ -34,7 +41,10 @@ export const test = base.extend<Fixtures>({
     // Hold the lock for the whole test, so no other reset can run under it.
     await withDbLock(async () => {
       resetAndSeed(env.appDir);
-      await use();
+      await use({
+        reset: () => resetAndSeed(env.appDir),
+        sql: (statement) => sql(env.appDir, statement),
+      });
     });
   },
 });

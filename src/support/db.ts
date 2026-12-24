@@ -62,6 +62,21 @@ function run(cmd: string, args: string[], cwd: string, input?: string): void {
   });
 }
 
+/**
+ * Runs one SQL statement in the app's local database and returns the
+ * output (tab-separated, no headers). For test setup and checks only.
+ */
+export function sql(appDir: string, statement: string): string {
+  const { user, database } = readAppDatabase(appDir);
+  return execFileSync(
+    "docker",
+    ["compose", "exec", "-T", "postgres", "psql", "-U", user, "-d", database, "-v", "ON_ERROR_STOP=1", "-qtA"],
+    { cwd: appDir, input: statement, stdio: ["pipe", "pipe", "pipe"], timeout: 60_000 },
+  )
+    .toString()
+    .trim();
+}
+
 /** Empties the app tables and reloads the app's sample seed data. */
 export function resetAndSeed(appDir: string): void {
   const { user, database } = readAppDatabase(appDir);

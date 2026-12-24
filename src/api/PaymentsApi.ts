@@ -26,6 +26,14 @@ export class PaymentsApi {
     return this.request.post("/api/payments/confirm", { data: body });
   }
 
+  /**
+   * Test-only route (developer-4, Tech Lead 24 Dec): settles an order's
+   * payment in one call. Exists only when the app runs with E2E_TEST_HOOKS=1.
+   */
+  testPay(orderId: string, outcome: "success" | "fail" | "abandon"): Promise<APIResponse> {
+    return this.request.post("/api/test/pay", { data: { orderId, outcome } });
+  }
+
   /** Starts an attempt, lets the mock settle it, then confirms it. Returns the confirm body. */
   async payOnce(
     orderId: string,

@@ -131,10 +131,11 @@ test.describe("B2 Guest checkout", () => {
   }
 
   test("B2-11 the pay step checks the pincode again on the server", async () => {
-    test.fixme(
-      true,
-      "The pay step is a Next.js server action with no stable HTTP route, so a test can't send it a pincode the page didn't check. Needs a test route or hook (asked in queries).",
-    );
+    // The checkout pay step is a server action. The planned test route,
+    // POST /api/test/pay (orderId, outcome), settles a payment for an order
+    // that already exists, so it can't send the pay step a pincode the page
+    // didn't check. Written once a hook reaches the pay step itself.
+    waitsOn.e2eHooks("a way to call the checkout pay step with an unchecked pincode");
   });
 
   test("B2-12 below the threshold, checkout shows the flat shipping fee on its own line", async ({ checkoutPage }) => {

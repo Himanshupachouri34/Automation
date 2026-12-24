@@ -32,6 +32,9 @@ export const waitsOn = {
     waitsOnTask("2.5 download", "Download invoice on the order screen (app branch feature/2.5-invoice-download)"),
   /** Admin sign-in and catalogue screens. */
   adminCatalogue: () => waitsOnTask("F3", "admin sign-in and product screens (app PR #18)"),
+  /** Test-only hooks in the app, on only with E2E_TEST_HOOKS=1. */
+  e2eHooks: (what: string) =>
+    waitsOnTask("E2E hooks", `developer-4's test-only hook: ${what}, on only when the app runs with E2E_TEST_HOOKS=1`),
   /** Runs only in the later real Razorpay test-mode run, with keys in a local .env. */
   realRazorpay: () =>
     waitsOnTask("Real Razorpay run", "needs Razorpay test keys in a local .env; UI runs use the mock gateway"),

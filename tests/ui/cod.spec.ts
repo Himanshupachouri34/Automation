@@ -47,10 +47,9 @@ test.describe("B3 Cash on delivery", () => {
   });
 
   test("B3-02 the pay step refuses COD while it is off", async () => {
-    test.fixme(
-      true,
-      "The pay step is a Next.js server action with no stable HTTP route, so a test can't ask it for COD when the page doesn't offer it. Needs a test route or hook (asked in queries).",
-    );
+    // As B2-11: POST /api/test/pay settles an existing order, so it can't
+    // ask the checkout pay step for COD when the page doesn't offer it.
+    waitsOn.e2eHooks("a way to call the checkout pay step with method cod");
   });
 
   test("B3-03 with COD on, the fee shows on its own line before the button", { tag: "@db-reset" }, async ({ freshDb, cartPage, checkoutPage }) => {

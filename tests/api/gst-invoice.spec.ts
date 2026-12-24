@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { PaymentsApi } from "../../src/api";
 import { CartPage, CheckoutPage, type CartLine } from "../../src/pages";
 import { financialYearShort, formatRs, splitInclusive } from "../../src/support/gst";
+import { pdfText } from "../../src/support/pdf";
 import { sample } from "../../src/support/sample";
 import { codOn, setSetting } from "../../src/support/settings";
 import { countRows, quote, readInvoice, readPricePaise, readSettingPaise, readSettingRaw } from "../../src/support/shop";
@@ -58,8 +59,20 @@ test.describe("B5 GST invoice from a paid order", () => {
     expect(freshDb.sql(`SELECT count(*) FROM "Invoice"`)).toBe("2");
   });
 
-  test("B5-08 numbering starts again at 0001 on 1 April", async () => {
-    test.fixme(true, "Needs a way to set the app's clock to 1 Apr 2027 IST; the app has no clock setting or test hook (asked in queries).");
+  // The app reads APP_NOW (an ISO date) as "now" when E2E_TEST_HOOKS=1, so
+  // this runs twice, with the app started each time: once with APP_NOW just
+  // before 1 April (e.g. 2027-03-31T18:00:00+05:30) and once just after
+  // (2027-04-01T09:00:00+05:30). Give the tests the same APP_NOW.
+  test("B5-08 numbering starts again at 0001 on 1 April", { tag: "@db-reset" }, async ({ freshDb, adminOrders, paymentsApi }) => {
+    waitsOn.e2eHooks("APP_NOW clock");
+    const appNow = process.env.APP_NOW;
+    test.skip(!appNow, "set APP_NOW to the same value the app was started with");
+    const { id, reference } = await adminOrders.createTestOrder({ email: sample.email("qa2-fy") });
+    await paymentsApi.payOnce(id, "success");
+    const number = readInvoice(reference)!.number;
+    // After a reset, the first invoice of the app's financial year is 0001.
+    expect(number).toBe(`SAMPLE/${financialYearShort(new Date(appNow!))}/0001`);
+    expect(freshDb.sql(`SELECT count(*) FROM "Invoice"`)).toBe("1");
   });
 
   test("B5-09 a retried payment confirmation reuses the invoice and sends no second email", async ({ adminOrders, paymentsApi, mailpit }) => {
@@ -103,8 +116,25 @@ test.describe("B5 GST invoice from a paid order", () => {
     expect(pdf.length).toBeGreaterThan(1000);
   });
 
-  test("B5-11 the PDF shows number, seller, GSTIN, FSSAI, HSN, tax split and Sample mark", async () => {
-    test.fixme(true, "Reading the PDF's text needs a PDF reader package, which needs the Senior Developer's OK first (asked in queries). The invoice's figures are checked from its stored document meanwhile.");
+  // English text and amounts only, until app PR #17's Hindi font fix lands
+  // (Senior Developer, 24 Dec).
+  test("B5-11 the PDF shows number, seller, GSTIN, FSSAI, HSN, tax split and Sample mark", async ({ adminOrders, paymentsApi, mailpit }) => {
+    const email = sample.email("qa2-pdftext");
+    const { id, reference } = await adminOrders.createTestOrder({ rupees: 149, email });
+    await paymentsApi.payOnce(id, "success");
+    const mail = await mailpit.message((await mailpit.waitFor(invoiceQuery(email))).ID);
+    const text = await pdfText(await mailpit.attachment(mail.ID, mail.Attachments[0].PartID));
+    const doc = readInvoice(reference)!;
+    const want = splitInclusive(14900, 5);
+
+    expect(text).toContain(doc.number);
+    expect(text).toContain(reference);
+    expect(text).toContain("SAMPLE");
+    for (const key of ["invoiceSellerLegalName", "invoiceSellerGstin", "invoiceSellerFssai"]) {
+      expect(text).toContain(readSettingRaw(key)!);
+    }
+    for (const line of doc.lines) expect(text).toContain(line.hsn);
+    for (const amount of [want.taxable, want.cgst, want.sgst, want.total]) expect(text).toContain(formatRs(amount));
   });
 
   test("B5-12 an order with no email still sends the invoice, to the shop's copy address", async ({ adminOrders, paymentsApi, mailpit }) => {

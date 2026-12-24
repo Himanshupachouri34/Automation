@@ -39,6 +39,8 @@ npm run install:browsers      # downloads Chromium for Playwright
    npm run report        # open the HTML report from the last run
    ```
 
+   To run one file without the `@db-reset` tests, add `--no-deps`, for example `npx playwright test tests/ui/menu.spec.ts --project=mobile-ui --no-deps`. Without it, the `db-reset` project runs too, because it is the teardown of the `ready` project.
+
 Before the tests start, the run checks that `BASE_URL` is a local address, waits for `/api/health` to report the database up, and resets the database to the app's seed data.
 
 ### No local browser? Use Playwright's Docker image
@@ -50,7 +52,7 @@ npm run browser:docker                                      # terminal 1, leave 
 PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3001/ npm test   # terminal 2
 ```
 
-The tests themselves still run on your machine, so the database reset works as usual.
+The tests themselves still run on your machine, so the database reset works as usual. Use the image at exactly this tag (`v1.66.1-noble`, matching `@playwright/test` 1.66.1); it's the one the Senior Developer approved.
 
 ### Testing an app branch that isn't merged yet
 
@@ -90,7 +92,7 @@ BASE_URL=http://localhost:3002 APP_DIR=../app-1.2 COMPOSE_PROJECT_NAME=masalabra
 - **Per test**, only when a test asks for the `freshDb` fixture and is tagged `@db-reset`. These tests run in the `db-reset` project after all the other tests have finished, whether those passed or failed (it is the teardown of the `ready` project), and one at a time (a lock in `src/support/lock.ts` makes sure of that). `freshDb.reset()` resets again mid-test, and `freshDb.sql("...")` runs a SQL statement for setup or checks.
 - **What a reset does:** it empties every app table (the migrations table stays, so the schema doesn't change) with psql inside the app's Postgres container, then runs the app's own `npx prisma db seed`. Sample data lives only in the app's `prisma/seed.ts`; this repo never adds its own copy.
 - **Safety:** it refuses to run if the app's `DATABASE_URL` doesn't point at this machine.
-- **By hand:** `npm run db:reset`.
+- **By hand:** `npm run db:reset`. It runs a TypeScript file directly with Node, so it needs Node 22.18 or newer.
 
 ```ts
 import { expect, test } from "../../src/fixtures";

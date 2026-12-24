@@ -1,1 +1,121 @@
 # Automation
+
+Playwright tests (TypeScript) for the [masalaBrandProject](https://github.com/Himanshupachouri34/masalaBrandProject) dummy build: UI flows on a 360 px phone screen, and API tests with Playwright's request client.
+
+Everything runs against the **local** dummy build only: sample data (every value starts with `SAMPLE-`), payments in test mode or the mock gateway, and emails caught by Mailpit. Never put real customer data, real keys or real card or bank details in this repo. It's public.
+
+## What you need
+
+- Node.js 22.18 or newer (`nvm use` reads `.nvmrc`)
+- Docker running (the app's Postgres and Mailpit run in it)
+- A local checkout of masalaBrandProject, set up with its own `npm run setup`
+
+## Set up once
+
+```bash
+git clone https://github.com/Himanshupachouri34/Automation.git
+cd Automation
+cp .env.example .env          # then set APP_DIR to your masalaBrandProject folder
+npm install
+npm run install:browsers      # downloads Chromium for Playwright
+```
+
+## Run the tests
+
+1. Start the shop in your masalaBrandProject folder:
+
+   ```bash
+   npm run services:up                 # Postgres and Mailpit
+   npm run build && npm run start      # or: npm run dev
+   ```
+
+2. In this folder:
+
+   ```bash
+   npm test              # everything
+   npm run test:ui       # phone-screen UI tests only
+   npm run test:api      # API tests only
+   npm run test:headed   # watch the UI tests in a browser window
+   npm run report        # open the HTML report from the last run
+   ```
+
+Before the tests start, the run checks that `BASE_URL` is a local address, waits for `/api/health` to report the database up, and resets the database to the app's seed data.
+
+### No local browser? Use Playwright's Docker image
+
+If `npm run install:browsers` can't download Chromium, run the browser in Playwright's official image and point the tests at it:
+
+```bash
+npm run browser:docker                                      # terminal 1, leave it running
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3001/ npm test   # terminal 2
+```
+
+The tests themselves still run on your machine, so the database reset works as usual.
+
+## Settings (`.env`)
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `BASE_URL` | `http://localhost:3000` | Where the shop runs. Must be a local address |
+| `APP_DIR` | `../masalaBrandProject` | Your app checkout. Its `.env` and docker compose are used for the database reset |
+| `DB_RESET` | `on` | `off` skips the reset before the run (`freshDb` tests still reset) |
+| `MAILPIT_URL` | `http://localhost:8025` | Mailpit's web API |
+| `APP_WAIT_SECONDS` | `60` | How long to wait for the shop's health check |
+| `WORKERS` | Playwright's default | Number of parallel workers |
+
+## How the database is reset
+
+- **Once per run**, before any test (`global-setup.ts`).
+- **Per test**, only when a test asks for the `freshDb` fixture and is tagged `@db-reset`. These tests run in the `db-reset` project after all the other tests have finished, whether those passed or failed (it is the teardown of the `ready` project), and one at a time (a lock in `src/support/lock.ts` makes sure of that). `freshDb.reset()` resets again mid-test, and `freshDb.sql("...")` runs a SQL statement for setup or checks.
+- **What a reset does:** it empties every app table (the migrations table stays, so the schema doesn't change) with psql inside the app's Postgres container, then runs the app's own `npx prisma db seed`. Sample data lives only in the app's `prisma/seed.ts`; this repo never adds its own copy.
+- **Safety:** it refuses to run if the app's `DATABASE_URL` doesn't point at this machine.
+- **By hand:** `npm run db:reset`.
+
+```ts
+import { expect, test } from "../../src/fixtures";
+
+test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, page }) => {
+  // The database was just reset and reseeded.
+  expect(freshDb.sql(`SELECT value FROM "SiteSetting" WHERE key = 'brandName'`)).toBe("SAMPLE-Masala Co.");
+  // ...
+});
+```
+
+## Layout
+
+```
+.
+├── playwright.config.ts   Projects: ready, mobile-ui (360 px phone), api, db-reset
+├── global-setup.ts        Local-URL check, health wait, database reset
+├── src/
+│   ├── config/env.ts      Reads settings from the shell and .env
+│   ├── fixtures/index.ts  The `test` to import: page objects, API clients, mailpit, freshDb
+│   ├── pages/             Page objects, one class per page (extend BasePage)
+│   ├── api/               API clients, one class per area of the shop's API
+│   └── support/
+│       ├── db.ts          Database reset and seed
+│       ├── lock.ts        Keeps @db-reset tests from overlapping
+│       ├── mailpit.ts     Reads emails from Mailpit (search, wait for, read)
+│       ├── pending.ts     waitsOnTask(): skips tests for app tasks not built yet
+│       └── sample.ts      SAMPLE- test data: emails, phones, names
+└── tests/
+    ├── setup/             The "ready" project: first check of each run
+    ├── ui/                Browser tests on a phone screen
+    └── api/               API tests
+```
+
+## Writing tests
+
+- Import `test` and `expect` from `src/fixtures`, not from `@playwright/test`, so page objects and helpers are ready to use.
+- Add a page object in `src/pages/`, export it from `src/pages/index.ts`, and add a one-line fixture in `src/fixtures/index.ts`.
+- Find elements the way a customer sees them: `getByRole`, `getByLabel`, `getByText`. Use `data-testid` only where the app provides one.
+- Test data you type into the shop comes from `sample` in `src/support/sample.ts`, so it starts with `SAMPLE-`. The app only sends email to `SAMPLE-...@sample.invalid` addresses.
+- Payments: use the app's mock gateway (`PAYMENT_PROVIDER="mock"`, the default) or Razorpay **test mode** with Razorpay's documented test data. Never real cards, UPI IDs or bank logins.
+- A test written ahead of an app task that isn't built yet starts with `waitsOnTask("1.4")`. It shows as skipped with the task named; delete the call once the task is merged.
+- One spec file per feature, named after the plan item, for example `tests/ui/product-page.spec.ts`.
+
+## Branches and pull requests
+
+Code moves **develop → release → master**, as in masalaBrandProject. Branch from `develop` (for example `feature/A2-product-pages`), open the pull request into `develop`, and wait for the Senior Developer's review. No direct pushes to `develop`, `release` or `master`. Run `npm test` before you open a pull request.
+
+Adding an npm package needs the Senior Developer's OK first.

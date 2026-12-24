@@ -60,6 +60,8 @@ export default defineConfig({
       grep: DB_RESET_TAG,
       testIgnore: /setup\//,
       fullyParallel: false,
+      // One worker, so database tests never wait on each other's resets.
+      workers: 1,
       use: phone,
     },
   ],

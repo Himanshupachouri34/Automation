@@ -15,8 +15,10 @@ export class AdminPage {
   }
 
   async signIn(password: string): Promise<void> {
-    await this.page.goto("/admin/login");
+    const res = await this.page.goto("/admin/login");
     if (!this.page.url().includes("/admin/login")) return; // already signed in
+    // Builds before task F3 have no admin sign-in: nothing to do.
+    if (res?.status() === 404) return;
     await this.page.getByLabel("Password").fill(password);
     await this.page.getByRole("button", { name: "Sign in" }).click();
     await expect(this.page).toHaveURL(/\/admin$/);

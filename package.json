@@ -15,7 +15,8 @@
     "browser:docker": "docker run --rm --name masala-pw-browser --network host --init -v \"$PWD:/work\" -w /work mcr.microsoft.com/playwright:v1.66.1-noble npx playwright run-server --port 3001 --host 127.0.0.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "pdfjs-dist": "6.5.438"
   },
   "engines": {
     "node": ">=22.18"

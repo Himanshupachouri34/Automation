@@ -1,19 +1,26 @@
 import { test as base, expect } from "@playwright/test";
-import { HealthApi } from "../api";
+import { HealthApi, PaymentsApi } from "../api";
 import { env } from "../config/env";
 import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
-import { AdminPage, HomePage, ProductPage } from "../pages";
+import { AdminOrdersPage, AdminPage, CartPage, CheckoutPage, HomePage, PayPage, ProductPage } from "../pages";
 
 type Fixtures = {
   /** Page objects. Add one line per new page. */
   homePage: HomePage;
   productPage: ProductPage;
+  /** Cart to payment (tasks 2.1 to 2.8). */
+  cartPage: CartPage;
+  checkoutPage: CheckoutPage;
+  payPage: PayPage;
+  /** Admin order list. Opened directly: no sign-in until F3 (app PR #18) merges. */
+  adminOrders: AdminOrdersPage;
   /** Admin screens, already signed in with the local dummy password. */
   adminPage: AdminPage;
   /** API clients. */
   healthApi: HealthApi;
+  paymentsApi: PaymentsApi;
   /** Local mail catcher. */
   mailpit: Mailpit;
   /**
@@ -33,12 +40,17 @@ export type FreshDb = {
 export const test = base.extend<Fixtures>({
   homePage: async ({ page }, use) => use(new HomePage(page)),
   productPage: async ({ page }, use) => use(new ProductPage(page)),
+  cartPage: async ({ page }, use) => use(new CartPage(page)),
+  checkoutPage: async ({ page }, use) => use(new CheckoutPage(page)),
+  payPage: async ({ page }, use) => use(new PayPage(page)),
+  adminOrders: async ({ page }, use) => use(new AdminOrdersPage(page)),
   adminPage: async ({ page }, use) => {
     const admin = new AdminPage(page);
     await admin.signIn(env.adminPassword);
     await use(admin);
   },
   healthApi: async ({ request }, use) => use(new HealthApi(request)),
+  paymentsApi: async ({ request }, use) => use(new PaymentsApi(request)),
   mailpit: async ({ request }, use) => use(new Mailpit(request, env.mailpitUrl)),
 
   freshDb: async ({}, use, testInfo) => {

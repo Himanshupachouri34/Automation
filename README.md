@@ -137,6 +137,25 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 - A test written ahead of an app task that isn't built yet starts with `waitsOnTask("1.4")`. It shows as skipped with the task named; delete the call once the task is merged.
 - One spec file per feature, named after the plan item, for example `tests/ui/product-page.spec.ts`.
 
+## Cart to payment (B1 to B5)
+
+Test cases: the qa-2 doc "qa-2 cart to payment test cases (B1-B5)". Each test's title starts with its case ID.
+
+| File | Cases |
+| --- | --- |
+| `tests/ui/cart.spec.ts` | B1: cart, free-shipping bar, starter combo, stock, saved-cart links |
+| `tests/ui/checkout.spec.ts` | B2: guest checkout, email, phone, pincode, delivery range, shipping fee |
+| `tests/ui/cod.spec.ts` | B3: cash on delivery, cap, block list, confirmation code |
+| `tests/ui/payments.spec.ts` | B4: paying on the pay page with the mock gateway |
+| `tests/api/payments.spec.ts` | B4: payment routes |
+| `tests/api/failed-payment-reminder.spec.ts` | B4: the failed-payment reminder and its cart link |
+| `tests/api/gst-invoice.spec.ts` | B5: GST invoice figures, numbering, email and PDF |
+
+- Cases for app work that isn't merged yet call `waitsOn.*()` from `src/support/waits.ts`, which marks them fixme and names the app branch they wait on. Delete the call when that branch merges.
+- Expected tax figures come from `src/support/gst.ts`, the plan's rule written out again, never from the app's code.
+- Amounts are read from the shop's settings and catalogue (`src/support/shop.ts`), so the tests keep passing when real values replace the SAMPLE ones. `@db-reset` tests change settings and stock with `src/support/settings.ts`.
+- Payments always use the app's mock gateway. The Razorpay test-mode cases wait for the later run with test keys in a local `.env`.
+
 ## Branches and pull requests
 
 Code moves **develop → release → master**, as in masalaBrandProject. Branch from `develop` (for example `feature/A2-product-pages`), open the pull request into `develop`, and wait for the Senior Developer's review. No direct pushes to `develop`, `release` or `master`. Run `npm test` before you open a pull request.

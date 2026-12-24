@@ -4,6 +4,7 @@ import { env } from "../config/env";
 import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
+import { isMailpitUp, startMailpit, stopMailpit } from "../support/mailpit-service";
 import { AdminBatchesPage, AdminPage, BatchPage, HomePage, LabReportsPage, ProductPage } from "../pages";
 
 type Fixtures = {
@@ -26,6 +27,19 @@ type Fixtures = {
    * tagged @db-reset (they run one at a time, after the others).
    */
   freshDb: FreshDb;
+  /**
+   * Takes local email down and brings it back, to test what the shop does
+   * when it can't send email. Only for tests tagged @db-reset, which run one
+   * at a time after the others. Mailpit is always started again afterwards.
+   */
+  mailOutage: MailOutage;
+};
+
+export type MailOutage = {
+  /** Stops the app's Mailpit container: SMTP and the inbox go away. */
+  stop(): void;
+  /** Starts it again and waits for the inbox to answer. */
+  start(): Promise<void>;
 };
 
 export type FreshDb = {
@@ -34,6 +48,12 @@ export type FreshDb = {
   /** Runs SQL in the local database (setup and checks only). */
   sql(statement: string): string;
 };
+
+function requireSerialTag(fixture: string, tags: string[], title: string): void {
+  if (!tags.includes("@db-reset")) {
+    throw new Error(`"${title}" uses ${fixture} but isn't tagged @db-reset. Add { tag: "@db-reset" } so it runs alone.`);
+  }
+}
 
 export const test = base.extend<Fixtures>({
   homePage: async ({ page }, use) => use(new HomePage(page)),
@@ -54,11 +74,7 @@ export const test = base.extend<Fixtures>({
   mailpit: async ({ request }, use) => use(new Mailpit(request, env.mailpitUrl)),
 
   freshDb: [async ({}, use, testInfo) => {
-    if (!testInfo.tags.includes("@db-reset")) {
-      throw new Error(
-        `"${testInfo.title}" uses freshDb but isn't tagged @db-reset. Add { tag: "@db-reset" } so it runs alone.`,
-      );
-    }
+    requireSerialTag("freshDb", testInfo.tags, testInfo.title);
     // Hold the lock for the whole test, so no other reset can run under it.
     await withDbLock(async () => {
       resetAndSeed(env.appDir);
@@ -69,6 +85,21 @@ export const test = base.extend<Fixtures>({
     });
     // Its own timeout: waiting for the lock mustn't use up the test's 30 s.
   }, { timeout: 300_000 }],
+
+  // No lock of its own: @db-reset tests already run one at a time (one
+  // worker, after the other projects), and this can be combined with freshDb.
+  mailOutage: [async ({}, use, testInfo) => {
+    requireSerialTag("mailOutage", testInfo.tags, testInfo.title);
+    try {
+      await use({
+        stop: () => stopMailpit(env.appDir),
+        start: () => startMailpit(env.appDir, env.mailpitUrl),
+      });
+    } finally {
+      // Whatever happened in the test, leave email working for the next one.
+      if (!(await isMailpitUp(env.mailpitUrl))) await startMailpit(env.appDir, env.mailpitUrl);
+    }
+  }, { timeout: 120_000 }],
 });
 
 export { expect };

@@ -104,6 +104,19 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 });
 ```
 
+## Testing with email down
+
+The `mailOutage` fixture stops the app's local Mailpit container (SMTP and the inbox) and starts it again, for tests of what the shop does when it can't send email. Like `freshDb`, it needs the `@db-reset` tag, so the test runs on its own after the others. Mailpit is always started again when the test ends, even if the test fails. It refuses to run unless the app's `DATABASE_URL` is local, and touches only the `mailpit` service in the app's docker compose.
+
+```ts
+test("a failed payment while email is down", { tag: "@db-reset" }, async ({ freshDb, mailOutage, mailpit }) => {
+  mailOutage.stop();
+  // ... make the shop try to send an email
+  await mailOutage.start();
+  // ... check what was sent, retried or recorded
+});
+```
+
 ## Layout
 
 ```
@@ -119,6 +132,7 @@ test("an order starts from clean data", { tag: "@db-reset" }, async ({ freshDb, 
 │       ├── db.ts          Database reset and seed
 │       ├── lock.ts        Keeps @db-reset tests from overlapping
 │       ├── mailpit.ts     Reads emails from Mailpit (search, wait for, read)
+│       ├── mailpit-service.ts  Stops and starts local Mailpit (mailOutage fixture)
 │       ├── pending.ts     waitsOnTask(): skips tests for app tasks not built yet
 │       └── sample.ts      SAMPLE- test data: emails, phones, names
 └── tests/

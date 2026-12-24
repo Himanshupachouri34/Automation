@@ -26,6 +26,8 @@ export const env = {
   dbReset: read("DB_RESET", "on").toLowerCase() !== "off",
   /** Mailpit web API from the app's docker compose. */
   mailpitUrl: read("MAILPIT_URL", "http://localhost:8025").replace(/\/$/, ""),
+  /** Local dummy admin password from the app's .env.example. Never a real one. */
+  adminPassword: read("ADMIN_PASSWORD", "SAMPLE-admin-password"),
   /** Seconds to wait for the shop's health check before giving up. */
   appWaitSeconds: Number(read("APP_WAIT_SECONDS", "60")),
 } as const;

@@ -4,11 +4,14 @@ import { env } from "../config/env";
 import { resetAndSeed, sql } from "../support/db";
 import { withDbLock } from "../support/lock";
 import { Mailpit } from "../support/mailpit";
-import { HomePage } from "../pages";
+import { AdminPage, HomePage, ProductPage } from "../pages";
 
 type Fixtures = {
   /** Page objects. Add one line per new page. */
   homePage: HomePage;
+  productPage: ProductPage;
+  /** Admin screens, already signed in with the local dummy password. */
+  adminPage: AdminPage;
   /** API clients. */
   healthApi: HealthApi;
   /** Local mail catcher. */
@@ -29,6 +32,12 @@ export type FreshDb = {
 
 export const test = base.extend<Fixtures>({
   homePage: async ({ page }, use) => use(new HomePage(page)),
+  productPage: async ({ page }, use) => use(new ProductPage(page)),
+  adminPage: async ({ page }, use) => {
+    const admin = new AdminPage(page);
+    await admin.signIn(env.adminPassword);
+    await use(admin);
+  },
   healthApi: async ({ request }, use) => use(new HealthApi(request)),
   mailpit: async ({ request }, use) => use(new Mailpit(request, env.mailpitUrl)),
 

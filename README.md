@@ -39,6 +39,8 @@ npm run install:browsers      # downloads Chromium for Playwright
    npm run report        # open the HTML report from the last run
    ```
 
+   To run one file without the `@db-reset` tests, add `--no-deps`, for example `npx playwright test tests/ui/menu.spec.ts --project=mobile-ui --no-deps`. Without it, the `db-reset` project runs too, because it is the teardown of the `ready` project.
+
 Before the tests start, the run checks that `BASE_URL` is a local address, waits for `/api/health` to report the database up, and resets the database to the app's seed data.
 
 ### No local browser? Use Playwright's Docker image
@@ -50,7 +52,26 @@ npm run browser:docker                                      # terminal 1, leave 
 PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3001/ npm test   # terminal 2
 ```
 
-The tests themselves still run on your machine, so the database reset works as usual.
+The tests themselves still run on your machine, so the database reset works as usual. Use the image at exactly this tag (`v1.66.1-noble`, matching `@playwright/test` 1.66.1); it's the one the Senior Developer approved.
+
+### Testing an app branch that isn't merged yet
+
+Many features are still on their own branches in masalaBrandProject. To test one without touching your main checkout, give it its own folder, database and port, and share the one Postgres container:
+
+```bash
+# in your masalaBrandProject folder
+git worktree add ../app-1.2 origin/p0-1.2-label-details
+docker compose exec -T postgres psql -U masala -d masala -c "CREATE DATABASE masala_1_2;"
+cd ../app-1.2
+sed 's#/masala?#/masala_1_2?#' .env.example > .env
+npm ci && npx prisma migrate deploy && npx prisma db seed
+npm run build && npm run start -- --port 3002
+
+# in this folder
+BASE_URL=http://localhost:3002 APP_DIR=../app-1.2 COMPOSE_PROJECT_NAME=masalabrandproject npm test
+```
+
+`COMPOSE_PROJECT_NAME` points the reset at the Postgres container your main checkout started (docker compose names it after that folder).
 
 ## Settings (`.env`)
 
@@ -62,6 +83,8 @@ The tests themselves still run on your machine, so the database reset works as u
 | `MAILPIT_URL` | `http://localhost:8025` | Mailpit's web API |
 | `APP_WAIT_SECONDS` | `60` | How long to wait for the shop's health check |
 | `WORKERS` | Playwright's default | Number of parallel workers |
+| `ADMIN_PASSWORD` | `SAMPLE-admin-password` | The local dummy admin password from the app's `.env`. Never a real one |
+| `COMPOSE_PROJECT_NAME` | (folder name) | Only when `APP_DIR` is a second checkout, see above |
 
 ## How the database is reset
 
@@ -69,7 +92,7 @@ The tests themselves still run on your machine, so the database reset works as u
 - **Per test**, only when a test asks for the `freshDb` fixture and is tagged `@db-reset`. These tests run in the `db-reset` project after all the other tests have finished, whether those passed or failed (it is the teardown of the `ready` project), and one at a time (a lock in `src/support/lock.ts` makes sure of that). `freshDb.reset()` resets again mid-test, and `freshDb.sql("...")` runs a SQL statement for setup or checks.
 - **What a reset does:** it empties every app table (the migrations table stays, so the schema doesn't change) with psql inside the app's Postgres container, then runs the app's own `npx prisma db seed`. Sample data lives only in the app's `prisma/seed.ts`; this repo never adds its own copy.
 - **Safety:** it refuses to run if the app's `DATABASE_URL` doesn't point at this machine.
-- **By hand:** `npm run db:reset`.
+- **By hand:** `npm run db:reset`. It runs a TypeScript file directly with Node, so it needs Node 22.18 or newer.
 
 ```ts
 import { expect, test } from "../../src/fixtures";
